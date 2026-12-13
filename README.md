@@ -1,13 +1,11 @@
 # Content OS · wije
 
-Dashboard personal para la estrategia de contenido de wije: brújula de marca, pipeline de producción, estudio de guiones y calendario editorial. Next.js + Tailwind + Prisma con SQLite local.
+Dashboard personal para la estrategia de contenido de wije: brújula de marca, pipeline de producción, estudio de guiones y calendario editorial.
 
-```bash
-cp .env.example .env
-npm install
-npm run db:migrate
-npm run db:seed
-npm run dev
-```
+## Cómo abrirlo
 
-Arquitectura, reglas de negocio y convenciones: ver [CLAUDE.md](./CLAUDE.md).
+Descargá la carpeta y hacé doble clic en `index.html`. No hace falta instalar nada ni tener internet.
+
+Tus datos se guardan solo en ese navegador. Usá **Exportar respaldo** de vez en cuando para guardar una copia en un archivo.
+
+Arquitectura, reglas y convenciones: [CLAUDE.md](./CLAUDE.md).
