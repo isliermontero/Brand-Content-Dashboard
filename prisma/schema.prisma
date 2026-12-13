@@ -1,0 +1,144 @@
+// Content OS · schema de datos
+// SQLite local vía Prisma 7 (driver adapter better-sqlite3).
+// Los campos Json guardan estructuras flexibles; su forma está tipada en
+// src/lib/types/*.ts — si cambiás un Json acá, actualizá también ese tipo.
+// Nota: Prisma no soporta @default en Json sobre SQLite; los valores por
+// defecto ([] / {}) se asignan siempre desde la app (ver seed y actions).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────
+
+/// Estados del pipeline de producción (orden = orden del Kanban).
+/// Etiquetas en español en src/lib/constants/content.ts
+enum ContentStatus {
+  IDEA // Idea
+  SCRIPTING // Guionizando
+  READY_TO_SHOOT // Listo para grabar  ← quality gate: requiere hook + cta
+  EDITING // Edición
+  SCHEDULED // Programado
+  PUBLISHED // Publicado
+}
+
+enum ContentFormat {
+  REEL
+  CAROUSEL
+  STORY
+  STATIC_POST
+  LONG_VIDEO
+  LIVE
+}
+
+enum Platform {
+  INSTAGRAM
+  TIKTOK
+  FACEBOOK
+  YOUTUBE
+  LINKEDIN
+  WHATSAPP
+}
+
+/// Etapa del embudo que trabaja un pilar.
+enum FunnelStage {
+  TOFU
+  MOFU
+  BOFU
+}
+
+// ─── Modelos ──────────────────────────────────────────────────────────────
+
+/// Configuración de marca. Singleton: siempre id = "brand".
+model BrandConfig {
+  id      String @id @default("brand")
+  name    String
+  tagline String? /// Slogan público
+  idea    String? /// Idea central interna («Primero el agua»)
+
+  purpose   String?
+  vision    String?
+  mission   String?
+  promise   String?
+  archetype String?
+
+  /// BuyerPersona[] — persona principal primero, con peso % en el contenido
+  buyerPersonas Json
+  /// ToneOfVoice — { summary, traits[], writingRules[], vocabulary{say,avoid}, examples{yes,no} }
+  toneOfVoice   Json
+  /// QuarterlyObjective[] — { quarter, title, metric, target, stage?, notes? }
+  quarterlyObjectives Json
+  /// PublishingCadence — { piecesPerMonth, feedDays[], shootingDaysPerMonth, notes? }
+  cadence Json
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Pilar de contenido. Todo ContentItem pertenece obligatoriamente a uno.
+model Pillar {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  slug        String       @unique
+  description String?
+  color       String /// Hex, p. ej. "#3E5BA9". Se usa en Kanban y Calendario
+  targetPercentage Int /// % objetivo del mix (la suma de pilares debería dar 100)
+  funnelStage FunnelStage?
+  goal        String? /// Qué trabajo hace la pieza
+  audienceThought String? /// Lo que piensa quien la ve
+  callToAction String? /// CTA por defecto del pilar
+  primaryMetric String? /// Métrica que manda
+  order       Int          @default(0)
+
+  contents ContentItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Pieza de contenido: atraviesa el pipeline y vive en el calendario.
+model ContentItem {
+  id     String        @id @default(cuid())
+  title  String
+  status ContentStatus @default(IDEA)
+  format ContentFormat
+  platform Platform /// Plataforma principal
+  /// Platform[] — reutilización sin producción extra (TikTok, Facebook…)
+  crossPostTo Json
+
+  /// Pilar obligatorio. Restrict: no se puede borrar un pilar con contenidos.
+  pillarId String
+  pillar   Pillar @relation(fields: [pillarId], references: [id], onDelete: Restrict)
+
+  /// Encapsulado / serie (p. ej. «Lo que nos preguntan»)
+  series String?
+
+  publishDate DateTime?
+
+  // ── Guion (Estudio de guiones) ──
+  hook      String? /// Hook de los primeros 3 s
+  body      String? /// Desarrollo
+  cta       String? /// Llamado a la acción
+  bRollNotes String? /// Notas de B-Roll
+  notes     String? /// Notas libres de producción
+
+  /// ChecklistItem[] — { id, label, done }
+  checklist      Json
+  /// ReferenceLink[] — { id, label, url }
+  referenceLinks Json
+
+  /// Orden dentro de la columna del Kanban
+  position Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([pillarId])
+  @@index([status, position])
+  @@index([publishDate])
+}
